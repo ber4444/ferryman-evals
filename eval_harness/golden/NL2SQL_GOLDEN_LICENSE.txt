@@ -5,7 +5,10 @@ terms below apply to them and to any further adaptation of them.
 
 Source:    Spider 1.0 (Yale LILY) — https://yale-lily.github.io/spider
            Questions and gold SQL: https://github.com/taoyds/spider
-           (evaluation_examples/examples/dev.json)
+           (evaluation_examples/examples/dev.json), and test.json and
+           test_database/ in the official spider_data.zip, linked from the
+           page above (downloaded 2026-12-31, SHA-256
+           00636695dabed6b5f4b8328a16b13e069a2f16591d5efcce57660669c85b121b)
 Paper:     Yu, Zhang, Yang, Yasunaga, Wang, Li, Ma, Li, Yao, Roman, Zhang,
            Radev. "Spider: A Large-Scale Human-Labeled Dataset for Complex and
            Cross-Domain Semantic Parsing and Text-to-SQL Task." EMNLP 2018.
@@ -29,7 +32,14 @@ Changes made (CC BY-SA 4.0 §3(a)(1)(B)):
     were harmonized by InterCode before conversion. Gold results were
     re-computed on this data and pinned (goldResultSha256).
 
-The full procedure is eval_harness/build_nl2sql_golden.py.
+  * Added 1,057 of the 2,147 test questions (ids starting `spider_test_`) to
+    the `heldout` half, with the same filters, one question per distinct query,
+    and without the `aan_1` database. Questions and gold SQL are verbatim. Their
+    39 databases are text dumps of the original .sqlite files: tables and rows
+    only, without indexes. Hardness labels were computed with Spider's own rules.
+
+The full procedure is eval_harness/build_nl2sql_golden.py for the first 200
+questions and eval_harness/add_nl2sql_heldout.py for the rest.
 
 Hardness labels and the MySQL database dump come from InterCode:
 
@@ -60,6 +70,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+The hardness rules in eval_harness/add_nl2sql_heldout.py are ported from
+https://github.com/taoyds/spider (evaluation.py), licensed under Apache-2.0.
 
 The execution-accuracy comparison in eval_harness/nl2sql_scorers.py is ported
 from the Spider test-suite evaluator (https://github.com/taoyds/test-suite-sql-eval,

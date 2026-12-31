@@ -18,6 +18,9 @@ check. Cases that check doesn't apply to are left out:
         --before old-*.json --before-provider hf-llama \\
         --after  new-*.json --after-provider deepinfra
 
+To compare only some of the questions, give the start of their ids:
+`--id-prefix spider_test_`.
+
 An errored row counts as a miss. The error counts are printed, so check that
 they are zero before quoting the result.
 """
@@ -89,6 +92,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--after", nargs="+", type=Path, required=True)
     parser.add_argument("--before-provider", help="use only this provider's rows")
     parser.add_argument("--after-provider", help="use only this provider's rows")
+    parser.add_argument("--id-prefix", default="", help="use only questions whose id starts with this")
     parser.add_argument("--key", default="executionAccuracy", help="the check to compare")
     args = parser.parse_args(argv)
 
@@ -98,10 +102,15 @@ def main(argv: list[str] | None = None) -> int:
         ("after", args.after, args.after_provider),
     ):
         sides[label] = [
-            [r for r in json.loads(p.read_text()) if provider is None or r["provider"] == provider] for p in paths
+            [
+                r
+                for r in json.loads(p.read_text())
+                if (provider is None or r["provider"] == provider) and r["id"].startswith(args.id_prefix)
+            ]
+            for p in paths
         ]
         if not all(sides[label]):
-            parser.error(f"a {label} file has no rows for provider {provider!r}")
+            parser.error(f"a {label} file has no rows for provider {provider!r} and id prefix {args.id_prefix!r}")
     skip = inapplicable_cases(sides["before"] + sides["after"], args.key)
 
     means = {}
