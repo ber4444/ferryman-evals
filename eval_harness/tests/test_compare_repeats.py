@@ -64,3 +64,17 @@ def test_main_compares_one_provider_from_each_side(tmp_path, capsys):
     assert "average 2.0 s and $0.001000 per question" in out
     with pytest.raises(SystemExit):
         cr.main([*args, "--before-provider", "missing"])
+
+
+def test_main_can_compare_only_some_questions(tmp_path, capsys):
+    paths = []
+    for name, new in (("b.json", False), ("a.json", True)):
+        rows = [{**r, "provider": "p"} for r in _run(old_1=True, new_1=new)]
+        paths.append(tmp_path / name)
+        paths[-1].write_text(json.dumps(rows))
+    args = ["--before", str(paths[0]), "--after", str(paths[1]), "--key", "k"]
+    assert cr.main([*args, "--id-prefix", "new_"]) == 0
+    out = capsys.readouterr().out
+    assert "before: 0.0%" in out and "of 1," in out
+    with pytest.raises(SystemExit):
+        cr.main([*args, "--id-prefix", "none_"])

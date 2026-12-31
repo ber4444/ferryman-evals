@@ -211,10 +211,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Measure the nl2sql EX scorer's identity, chance, and false-pass rates.")
     ap.add_argument("--golden", type=Path, default=GOLDEN)
     ap.add_argument("--split", help="hillclimb | heldout (default: both)")
+    ap.add_argument("--id-prefix", default="", help="only questions whose id starts with this")
     args = ap.parse_args(argv)
     cases = json.loads(args.golden.read_text())
     if args.split:
         cases = [c for c in cases if c.get("split") == args.split]
+    cases = [c for c in cases if c["id"].startswith(args.id_prefix)]
+    if not cases:
+        ap.error("no questions match")
     print(render(cases, args.split))
     return 0
 

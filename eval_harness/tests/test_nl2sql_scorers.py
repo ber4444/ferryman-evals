@@ -15,6 +15,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
+from eval_harness import add_nl2sql_heldout as extra
 from eval_harness import build_nl2sql_golden as build
 from eval_harness import nl2sql_controls, nl2sql_scorers as ns
 
@@ -221,12 +222,62 @@ def test_failing_gold_is_a_fixture_error_not_a_pass():
 
 
 def test_golden_shape_is_stratified_and_split_by_database():
-    assert len(GOLDEN) == 200
-    assert len({c["id"] for c in GOLDEN}) == 200
-    buckets = Counter((c["split"], c["hardness"]) for c in GOLDEN)
+    first = [c for c in GOLDEN if not c["id"].startswith(extra.ID_PREFIX)]
+    assert len(first) == 200
+    assert len({c["id"] for c in GOLDEN}) == len(GOLDEN)
+    buckets = Counter((c["split"], c["hardness"]) for c in first)
     assert set(buckets.values()) == {25} and len(buckets) == 8
     dbs = {split: {c["input"]["db_id"] for c in GOLDEN if c["split"] == split} for split in ("hillclimb", "heldout")}
     assert dbs["hillclimb"] and dbs["heldout"] and not (dbs["hillclimb"] & dbs["heldout"])
+
+
+def test_added_questions_are_held_out_and_each_asks_a_different_query():
+    added = [c for c in GOLDEN if c["id"].startswith(extra.ID_PREFIX)]
+    assert len(added) == 1057
+    assert {c["split"] for c in added} == {"heldout"}
+    first_dbs = {c["input"]["db_id"] for c in GOLDEN if not c["id"].startswith(extra.ID_PREFIX)}
+    assert not first_dbs & {c["input"]["db_id"] for c in added}
+    assert not {c["input"]["db_id"] for c in added} & set(extra.EXCLUDED_DBS)
+    assert len({(c["input"]["db_id"], extra.query_key(c["goldSql"])) for c in added}) == len(added)
+
+
+def test_one_per_query_keeps_one_wording_and_ignores_case_spacing_and_distinct():
+    def case(i, sql, db="a"):
+        return {"id": str(i), "input": {"question": f"q{i}", "db_id": db}, "goldSql": sql}
+
+    same = [case(0, "SELECT DISTINCT x FROM t"), case(1, "select x  from t ;")]
+    kept = extra.one_per_query([*same, case(2, "SELECT y FROM t"), case(3, "SELECT x FROM t", db="b")])
+    assert len(kept) == 3 and {"2", "3"} < {c["id"] for c in kept}
+    assert kept == extra.one_per_query([*same, case(2, "SELECT y FROM t"), case(3, "SELECT x FROM t", db="b")])
+
+
+def _parsed(**parts) -> dict:
+    empty = {"from": {"table_units": [["t", 0]], "conds": []}, "select": [False, [[0, None]]], "where": [],
+             "groupBy": [], "having": [], "orderBy": [], "limit": None}
+    return {**empty, "intersect": None, "except": None, "union": None, **parts}
+
+
+def test_hardness_follows_spiders_rules():
+    where = [[False, 2, None, 1, None]]
+    assert extra.hardness(_parsed()) == "easy"
+    assert extra.hardness(_parsed(where=where, limit=1)) == "medium"
+    assert extra.hardness(_parsed(where=where, limit=1, groupBy=[[0, 1, False]])) == "hard"
+    assert extra.hardness(_parsed(union=_parsed())) == "hard"
+    assert extra.hardness(_parsed(where=where, limit=1, union=_parsed())) == "extra"
+
+
+def test_dump_text_keeps_schema_values_and_a_mismatched_foreign_key(tmp_path):
+    path = tmp_path / "d.sqlite"
+    conn = sqlite3.connect(path)
+    conn.executescript(
+        "CREATE TABLE p (a TEXT); CREATE TABLE c (a TEXT REFERENCES p(a), n REAL);"
+        "INSERT INTO p VALUES ('it''s'); INSERT INTO c VALUES ('it''s', 1.5), (NULL, 2);"
+    )
+    conn.close()
+    fresh = sqlite3.connect(":memory:")
+    fresh.executescript(extra.dump_text("d", path))
+    assert fresh.execute("SELECT * FROM p").fetchall() == [("it's",)]
+    assert fresh.execute("SELECT * FROM c").fetchall() == [("it's", 1.5), (None, 2.0)]
 
 
 def test_every_golden_case_has_a_vendored_database_and_provenance():

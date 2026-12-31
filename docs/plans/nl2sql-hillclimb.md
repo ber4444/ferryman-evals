@@ -3,8 +3,9 @@
 > Unfamiliar terms are explained in the [glossary](../../eval_harness/README.md#glossary).
 
 Status: **run on 2026-12-23** on Gemini 3.1 Flash-Lite and Llama 3.3 70B. Held-out
-accuracy rose 2.3 and 3.0 points, which is not statistically significant. Results
-are in the [log](#log).
+accuracy rose 2.3 and 3.0 points, which is not statistically significant. A
+[larger test](#larger-held-out-test) on 2026-12-31 proved a gain of 4.2 points on
+DeepSeek V4.1 Flash, but not on Gemini 3.5 Flash-Lite. Results are in the [log](#log).
 
 ## What gets claimed, and how
 
@@ -165,3 +166,77 @@ Chess, 20 questions per check, three runs each:
 Files: `heldout-gemini35-*`, `heldout-deepseek-*` and `heldout-deepseek-reasoning-*` in
 `eval_harness/runs/nl2sql/`, and the same names without `heldout-` in
 `eval_harness/runs/chess/`.
+
+### Larger held-out test
+
+100 held-out questions could not separate a 2–3 point gain from luck
+([issue 29](https://github.com/ber4444/ferryman-evals/issues/29)).
+
+**How many questions are needed.** The December held-out runs show how much the
+before/after difference varies from question to question: a standard deviation of 18.5
+points on Gemini and 21.8 on Llama. For an 80% chance of detecting a real gain at
+p < 0.05:
+
+| Real gain | Questions needed |
+|---|---|
+| 3 points | 299–413 |
+| 2.5 points | 431–595 |
+| 2 points | 672–930 |
+
+**Where they come from.** Spider's test split, private until 2024 and now part of the
+official download, under the same CC BY-SA 4.0 license. Its databases are in neither
+half. `add_nl2sql_heldout.py` kept 1,057 of its 2,147 questions, from 39 databases:
+
+- 881 were a second wording of a question already kept. Pairs like that tend to pass or
+  fail together, so counting both would make the sample look larger than it is.
+- 119 failed the filters used for the first 200 questions: an empty or uninformative
+  answer, or one that depends on the order rows are stored in.
+- 90 were about `aan_1`, which holds real paper authors.
+
+The first 200 questions are unchanged.
+
+**The plan, written on 2026-12-31 before any model saw these questions:**
+
+- Two versions. `before` is the original prompt with no example rows. `after` is the
+  current prompt with three. Both have tools turned off.
+- Two models, Gemini 3.5 Flash-Lite and DeepSeek V4.1 Flash with reasoning off. Three
+  runs per version on each: 12 runs, and no more whatever they show.
+- The result is the change on the 1,057 new questions, from `compare_repeats.py`. The
+  first 100 are reported separately, because their December score is why this test exists.
+- A gain counts as real for a model if p < 0.025. That is stricter than the usual 0.05
+  because there are two models, so two chances to be lucky.
+- Errors count as wrong answers. A run with more than five connection or server errors
+  is repeated in full.
+- No prompt change follows from reading these answers.
+
+**The result, run on 2026-12-31.** The 1,057 new questions:
+
+| Model | Runs | Before | After | Change | 95% interval | p | Real by the rule above? |
+|---|---|---|---|---|---|---|---|
+| DeepSeek V4.1 Flash | 3 each | 79.3 (837, 841, 838) | 83.6 (894, 873, 883) | +4.2 | +2.7 to +5.8 | < 0.001 | **Yes** |
+| Gemini 3.5 Flash-Lite | 1 each | 86.5 (914) | 88.5 (935) | +2.0 | +0.2 to +3.8 | 0.033 | **No**: suggestive, not proven |
+
+The first 100 held-out questions, for reference only:
+
+| Model | Before | After | Change | 95% interval | p |
+|---|---|---|---|---|---|
+| DeepSeek V4.1 Flash | 85.7 (86, 84, 87) | 89.0 (89, 87, 91) | +3.3 | +0.7 to +6.7 | 0.052 |
+| Gemini 3.5 Flash-Lite | 93.0 (93) | 94.0 (94) | +1.0 | −2.0 to +4.0 | 1.00 |
+
+What to know before quoting these:
+
+- **Gemini has one run per version, not the planned three.** Runs 2 and 3 of both
+  versions had 168 to 500 server errors each and were set aside, as the plan requires.
+  The repeats were stopped partway because the account reached its spending cap. The
+  totals of the failed runs were seen before that. They are not used here.
+- **One run leaves out the luck between runs.** The three DeepSeek pairs taken alone
+  gave +5.4, +3.0 and +4.3, so Gemini's +2.0 could move by a point or more.
+- **The new prompt costs more**, because it is longer: 63% more per question on
+  DeepSeek ($0.000091 to $0.000149) and 45% more on Gemini ($0.000469 to $0.000678).
+- Two of DeepSeek's 3,471 `before` replies were server errors and count as wrong.
+- These test example rows and rules together. They don't show which one helped.
+
+Broken-query controls on the new questions: all 1,057 published answers pass, and 55 of
+879 subtly broken queries slip through (6%).
+
+Files: `heldout2-*` in `eval_harness/runs/nl2sql/`.

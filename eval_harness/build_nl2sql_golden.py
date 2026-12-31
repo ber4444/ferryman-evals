@@ -41,6 +41,9 @@ set of databases and `heldout` cases from a disjoint set. Prompt edits made
 while looking at hillclimb failures can't leak schema-specific fixes into the
 held-out score — the same cross-domain design Spider itself uses.
 
+This writes the first 200 questions and removes every other question and
+database. Run add_nl2sql_heldout.py afterwards to put the rest back.
+
 Usage:
     python -I eval_harness/build_nl2sql_golden.py \\
         --spider-dev   <spider>/evaluation_examples/examples/dev.json \\

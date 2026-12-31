@@ -59,7 +59,7 @@ $ echo $?
 three), so it is free and needs no API key. Leave it out, and the harness asks the
 model instead.
 
-[CI](.github/workflows/eval-harness.yml) checks 4,700 saved replies again on every
+[CI](.github/workflows/eval-harness.yml) checks 13,956 saved replies again on every
 change to the harness. It fails if a current model is below 85%, or if any verdict
 differs from the saved one, so loosening a check can't quietly raise a score. It can't
 judge a new prompt, because that takes new replies
@@ -90,6 +90,19 @@ Both models scored higher, but 100 questions are too few to prove a gain this
 small. On the practice questions Gemini went from 81% to 88%, which is unlikely to
 be luck, and Llama didn't improve at all. Quoting only that 81% to 88% would have
 oversold the fix, which is why the second set of questions exists.
+
+**Asking more questions settled it for one model.** A second test used 1,057 new
+questions about 39 other databases, on the models in use now. The bar for "real" was set before
+running it:
+
+| Model | Before | After | Change | Could it be luck? |
+|---|---|---|---|---|
+| DeepSeek V4.1 Flash (three runs each) | 79.3% | 83.6% | +4.2 points | Very unlikely |
+| Gemini 3.5 Flash-Lite (one run each) | 86.5% | 88.5% | +2.0 points | Possibly: it just missed the bar |
+
+Gemini has one run because the account reached its spending cap. The better prompt is also
+longer, so each question costs 63% more on DeepSeek and 45% more on Gemini
+([details](docs/plans/nl2sql-hillclimb.md#larger-held-out-test)).
 
 Running it for real also found problems that no accuracy score shows:
 
@@ -170,7 +183,7 @@ git clone https://github.com/ber4444/ferryman-evals && cd ferryman-evals
 python3 eval_harness/nl2sql_controls.py
 ```
 
-All 200 correct queries pass, and 9 of 205 subtly broken ones slip through (4%).
+All 1,257 correct queries pass, and 64 of 1,084 subtly broken ones slip through (6%).
 It also shows a known blind spot: like the public benchmark it follows, the
 checker ignores a missing `DISTINCT`. Knowing how often a check is wrong tells you
 how small an improvement you can believe.

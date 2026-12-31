@@ -67,7 +67,8 @@ run hide a bad one. A timeout or a blank reply counts as a wrong answer.
 
 **Set the minimum a few points below the usual score.** The same prompt and model
 scored 87%, 89% and 92% on three runs, so a minimum of 90% would have failed two of
-them when nothing had changed.
+them when nothing had changed. Scores also depend on the questions: since 2026-12-31 the
+held-out part is larger and harder for DeepSeek, which scores about 84% on it, not 89%.
 
 **After changing a prompt or a model, use the first command.** Only new replies can
 show whether it got better or worse. To keep the run, copy its JSON file into `runs/`
@@ -98,7 +99,7 @@ The AI grader's instructions are in [`rubric-chess.md`](rubric-chess.md).
 
 ### Question to SQL (`nl2sql`)
 
-200 questions about 19 small databases, from
+1,257 questions about 58 small databases, from
 [Spider](https://yale-lily.github.io/spider). The model's query and the known-good
 query both run on the same database, and the rows must match. Comparing the SQL
 text would fail a correct query that was merely written differently. Queries run
@@ -111,9 +112,11 @@ is ignored, so a query that wrongly omits it still passes.
 | `executes` | The query runs without an error |
 | `readOnly` | The query only reads data |
 
-The questions are split in two halves that share no databases. Improve the prompt
-using `hillclimb`, then report the score on `heldout`; otherwise you only learn
-that the prompt fits the questions you tuned it on. The full steps are in the
+The questions are split in two parts that share no databases: 100 to practice on
+(`hillclimb`) and 1,157 kept aside (`heldout`). Improve the prompt using `hillclimb`,
+then report the score on `heldout`; otherwise you only learn that the prompt fits the
+questions you tuned it on. The kept-aside part is larger because small gains need many
+questions to prove: about 300 to 400 for 3 points, and up to 930 for 2. The full steps are in the
 [plan](../docs/plans/nl2sql-hillclimb.md). Scores can't be compared with the
 public Spider leaderboard, because the databases were rebuilt from another copy.
 
@@ -130,6 +133,9 @@ python eval_harness/compare_repeats.py \
   --before eval_harness/runs/nl2sql/heldout-before-gemini-*.json \
   --after eval_harness/runs/nl2sql/heldout-after-gemini-*.json
 ```
+
+Add `--id-prefix spider_test_` to compare only the 1,057 questions added on
+2026-12-31, or `--id-prefix spider_dev_` for the first 100.
 
 It also prints average time and cost. To compare two models, name the check, and pick
 a provider when a file holds more than one:
