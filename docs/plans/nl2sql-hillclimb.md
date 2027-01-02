@@ -229,6 +229,10 @@ What to know before quoting these:
   versions had 168 to 500 server errors each and were set aside, as the plan requires.
   The repeats were stopped partway because the account reached its spending cap. The
   totals of the failed runs were seen before that. They are not used here.
+- **A second try on 2027-01-02 failed the same way.** Runs 2 and 3 of both versions were
+  repeated, and each had 64 errors: Google slowed the account down to keep it under its
+  monthly spending cap. They were set aside too, after their totals were seen. Before the
+  next try, raise the cap. The four runs cost about $2.50.
 - **One run leaves out the luck between runs.** The three DeepSeek pairs taken alone
   gave +5.4, +3.0 and +4.3, so Gemini's +2.0 could move by a point or more.
 - **The new prompt costs more**, because it is longer: 63% more per question on

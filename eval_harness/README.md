@@ -97,6 +97,19 @@ the best move", from beginner to expert, and 20 "who is winning?". The checks in
 
 The AI grader's instructions are in [`rubric-chess.md`](rubric-chess.md).
 
+A second set, from real [Lichess](https://database.lichess.org/) games with answers
+from the Stockfish chess engine, is built but **not reviewed yet**, so it has no
+scores. `pipeline/curate_chess.py` explains how to rebuild the draft, review it and
+freeze it. After that:
+
+```bash
+python eval_harness/run_scorecard.py --golden eval_harness/golden/chess_curated.json \
+  --all-providers --tag lichess
+```
+
+The scorecard names the source of its questions, and marks a set that nobody has
+reviewed as a draft.
+
 ### Question to SQL (`nl2sql`)
 
 1,257 questions about 58 small databases, from

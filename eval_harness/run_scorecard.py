@@ -31,7 +31,7 @@ import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
@@ -570,13 +570,18 @@ def output_paths(spec: SkillSpec, tag: str | None = None) -> tuple[Path, Path]:
 
 
 def write_scorecard(
-    results: list[CaseResult], *, use_judge: bool, spec: SkillSpec | None = None, tag: str | None = None
+    results: list[CaseResult],
+    *,
+    use_judge: bool,
+    spec: SkillSpec | None = None,
+    tag: str | None = None,
+    golden: list[dict] | None = None,
 ) -> None:
     """Write the scorecard markdown + json for the given skill's spec."""
     spec = spec or get_skill_spec(DEFAULT_SKILL)
     md_path, json_path = output_paths(spec, tag)
     json_path.write_text(json.dumps([asdict(r) for r in results], indent=2))
-    md_path.write_text(_render_markdown(results, use_judge=use_judge, spec=spec))
+    md_path.write_text(_render_markdown(results, use_judge=use_judge, spec=spec, golden=golden))
     print(f"\nScorecard written:\n  {md_path}\n  {json_path}")
 
 
@@ -650,7 +655,31 @@ def _table_cell(text: str, limit: int = 80) -> str:
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
-def _render_markdown(results: list[CaseResult], *, use_judge: bool, spec: SkillSpec | None = None) -> str:
+def describe_sources(golden: list[dict]) -> list[str]:
+    """Where the questions and answers came from, one line per source.
+
+    A set with a `frozen` field needs a person's review first. Until that has a
+    date, the scorecard says so, so that a draft's scores can't pass for real ones.
+    """
+    counts: dict[str, int] = {}
+    for case in golden:
+        p = case.get("provenance", {})
+        text = p.get("source", "source not recorded")
+        if "answers" in p:
+            text += f"; answers from {p['answers']}"
+        if "frozen" in p:
+            text += f"; reviewed and frozen {p['frozen']}" if p["frozen"] else "; **DRAFT, not reviewed: do not publish**"
+        counts[text] = counts.get(text, 0) + 1
+    return [f"Questions: {n} from {text}" for text, n in counts.items()]
+
+
+def _render_markdown(
+    results: list[CaseResult],
+    *,
+    use_judge: bool,
+    spec: SkillSpec | None = None,
+    golden: list[dict] | None = None,
+) -> str:
     spec = spec or get_skill_spec(DEFAULT_SKILL)
     pricing = load_pricing()
     lines = [
@@ -658,6 +687,7 @@ def _render_markdown(results: list[CaseResult], *, use_judge: bool, spec: SkillS
         "",
         f"Generated: {time.strftime('%Y-%m-%d %H:%M:%S')}",
         f"Cases: {len(results)}",
+        *describe_sources(golden or []),
         "",
         "## Rule-scorer results",
         "",
@@ -785,7 +815,10 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error(f"--recheck: {path} not found")
 
     spec = get_skill_spec(args.skill)
-    golden_path = args.golden or spec.golden_path
+    if args.golden:
+        # So that --rescore-judge looks the answers up in the same file.
+        spec = replace(spec, golden_path=args.golden)
+    golden_path = spec.golden_path
     golden = load_golden(golden_path)
     print(f"Skill: {spec.name} (invoking skill id '{spec.skill_id}')")
     print(f"Loaded {len(golden)} golden cases from {golden_path}")
@@ -827,7 +860,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Re-judging captured outputs from {captured} (no provider calls)...")
         results = load_results(captured)
         results = rescore_judge(results, spec=spec)
-        write_scorecard(results, use_judge=True, spec=spec, tag=args.tag)
+        write_scorecard(results, use_judge=True, spec=spec, tag=args.tag, golden=golden)
         return 1 if below_minimum(results, args.min_score, golden, spec) else 0
 
     if args.all_providers:
@@ -841,7 +874,7 @@ def main(argv: list[str] | None = None) -> int:
     # Incremental save: after each provider finishes, write the scorecard so
     # an interrupted run (a later provider timing out) keeps earlier results.
     def save_so_far(so_far: list[CaseResult]) -> None:
-        write_scorecard(so_far, use_judge=args.judge, spec=spec, tag=args.tag)
+        write_scorecard(so_far, use_judge=args.judge, spec=spec, tag=args.tag, golden=golden)
 
     print(f"Running golden set (mode={args.mode}, judge={args.judge})...")
     results = run_all(
@@ -853,7 +886,7 @@ def main(argv: list[str] | None = None) -> int:
         spec=spec,
         jobs=args.jobs,
     )
-    write_scorecard(results, use_judge=args.judge, spec=spec, tag=args.tag)
+    write_scorecard(results, use_judge=args.judge, spec=spec, tag=args.tag, golden=golden)
     print_headline(results, spec)
     return 1 if below_minimum(results, args.min_score, golden, spec) else 0
 
