@@ -13,6 +13,7 @@ on:
     paths:
       - "ferryman/skills/**"
       - "eval_harness/**"
+      - "pipeline/**"
       - "pyproject.toml"
       - ".github/workflows/eval-harness.yml"
   pull_request:
@@ -20,6 +21,7 @@ on:
     paths:
       - "ferryman/skills/**"
       - "eval_harness/**"
+      - "pipeline/**"
       - "pyproject.toml"
       - ".github/workflows/eval-harness.yml"
 

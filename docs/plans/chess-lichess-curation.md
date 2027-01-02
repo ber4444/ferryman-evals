@@ -3,8 +3,11 @@
 > Unfamiliar terms are explained in the [glossary](../../eval_harness/README.md#glossary).
 
 Suggested location: `docs/plans/chess-lichess-curation.md` inside the ferryman
-repo. Status: **not started** — this is the documented follow-on to the
-ChessQA bootstrap set (see `eval_harness/README.md` → "Chess coach").
+repo. Status: **waiting for review**. M0, M1 and M3 are done. M2 needs a person
+to check the draft, and M4 needs the reviewed set. This is the documented
+follow-on to the ChessQA bootstrap set (see `eval_harness/README.md` → "Chess
+coach"). Where the plan and the [decisions log](#decisions-log) differ, the log is
+what was built.
 
 ## Why this exists
 
@@ -155,7 +158,7 @@ product); option 2 is the M1 fallback.
 | Check | Command |
 |---|---|
 | License compatibility resolved | decision recorded in this file's Decisions log |
-| Curation script reproduces the set from a seed | `python pipeline/curate_chess.py --seed N` produces byte-identical output (modulo timestamp) |
+| Curation script reproduces the set from a seed | `python pipeline/curate_chess.py draft --games games.pgn.zst` twice gives identical files |
 | Reference evals are deterministic | same FEN → same eval across runs at the pinned depth |
 | Owner reviewed + froze the set | version + freeze date recorded in `chess_curated.json` metadata |
 | Harness scores the curated set | `python eval_harness/run_scorecard.py --skill chess-opening-coach --golden eval_harness/golden/chess_curated.json --all-providers` |
@@ -163,11 +166,55 @@ product); option 2 is the M1 fallback.
 
 ## Decisions log
 
-(filled in as milestones land)
+All on 2027-01-02:
 
-- *YYYY-MM-DD* — ODbL licensing: [resolved how]
-- *YYYY-MM-DD* — engine bridge: [option 1 or 2, with rationale]
-- *YYYY-MM-DD* — fixed depth pinned at: [depth N, Stockfish version X]
+- **License: no obstacle.** This plan was wrong about ODbL. Lichess publishes its
+  [database](https://database.lichess.org/), games and evaluations alike, under
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/), which allows including
+  a subset here without conditions.
+- **Source: rated games, not the evaluation database.** The evaluation database has
+  no ratings, move numbers or played moves, so it can't be sampled by rating. The
+  script reads the first 16 MiB of the December 2026 games file, about 51,000 games,
+  and checks its SHA-256. Those games all started in the first hours of December 1
+  (UTC), so they lean towards whoever was awake then.
+- **Engine: option 2, a local `stockfish` run from Python.** Option 1 needs a new
+  tool in the chess repo. The script refuses any version but the pinned one, which
+  removes the "whatever is on the machine" problem. The cost: the app ships
+  older versions (17 on Android, 18 on the web), so the two can disagree. Keeping only clear answers makes that rare,
+  but it has not been measured.
+- **Depth: 20, with Stockfish 19** on one thread, with memory cleared for each position.
+  The app uses depth 12 because it must answer quickly on a phone; an answer key
+  should look further than the product it grades.
+- **Clear answers only.** The second-best move must be at least an inaccuracy by
+  Lichess's definition, a score must sit well inside its band, and depth 16 must
+  already agree. This makes the set easier to judge than a random sample of positions.
+- **Groups:** 3 phases, 4 rating bands, and either tactical/quiet (best move) or the
+  five score bands (who is winning). "Attacking" and "defensive" were dropped: there is
+  no agreed way to compute them.
+- **Move quality is recorded, not asked.** Each question stores how good the move
+  from the real game was, for the reviewer. Asking about it would need a new
+  question type in `SKILL.md`, and that would put the existing chess scores out of date.
+- **No player names or game links are stored.**
+
+## The draft
+
+Built on 2027-01-02. These are counts of questions, **not model scores**: no model has
+been asked any of them, and no person has reviewed them yet.
+
+| | Opening | Middlegame | Endgame | Total |
+|---|---|---|---|---|
+| Best move | 40 | 40 | 38 | 118 |
+| Who is winning | 39 | 40 | 34 | 113 |
+
+- 1,800 positions were sampled and 511 of them analysed in full.
+- The aim was 240. Seven of the 84 groups came up short, by 9 questions in total. Most
+  are endgames, where a slightly better or slightly worse position is rare.
+- No position is shared with the ChessQA set.
+- Two small builds, with 2 and 3 engines at once, gave identical files. The full build
+  has run once.
+
+The draft is not in the repo. To rebuild it, follow the steps at the top of
+[`pipeline/curate_chess.py`](../../pipeline/curate_chess.py).
 
 ## Sizing
 

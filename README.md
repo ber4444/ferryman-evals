@@ -100,7 +100,8 @@ running it:
 | DeepSeek V4.1 Flash (three runs each) | 79.3% | 83.6% | +4.2 points | Very unlikely |
 | Gemini 3.5 Flash-Lite (one run each) | 86.5% | 88.5% | +2.0 points | Possibly: it just missed the bar |
 
-Gemini has one run because the account reached its spending cap. The better prompt is also
+Gemini has one run because the account reached its spending cap. A second try on
+2027-01-02 hit the cap again, so those runs are not counted. The better prompt is also
 longer, so each question costs 63% more on DeepSeek and 45% more on Gemini
 ([details](docs/plans/nl2sql-hillclimb.md#larger-held-out-test)).
 
@@ -216,7 +217,7 @@ be added there without code changes.
 
 | Feature | How a reply is checked | Status |
 |---|---|---|
-| Chess coach | Same move or score as the published answer, plus checks for invented claims and hard-to-read prose | Run on four models |
+| Chess coach | Same move or score as the published answer, plus checks for invented claims and hard-to-read prose | Run on four models. A second set of 231 questions from real Lichess games is [drafted](docs/plans/chess-lichess-curation.md#the-draft), but not reviewed or scored yet |
 | Plain-English question to SQL | Both queries run on the same database, and the rows must match | Run on four models, and before and after a prompt fix |
 | On-device chess coach (iPhone and Android) | Code in the app rejects bad answers, and a blind review compares the rest with the app's own text | Run on Apple's model and Gemini Nano, in the [chess app's repo](https://github.com/ber4444/compose-multiplatform-chess/tree/main/evals) |
 
